@@ -12,6 +12,7 @@ from telegram.error import InvalidToken, TelegramError
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
 
 from rate_limit import RateLimit
+from user_stats import UserStats, owner_keyboard
 
 SECONDS = 10
 LIMIT = 20 * 1024**2
@@ -76,7 +77,7 @@ async def start(update, context):
     if not control_limit.allow(update.effective_user.id):
         return
     text = 'Бот активен.' if update.effective_message.text == START_BUTTON else HELP
-    await update.effective_message.reply_text(text, reply_markup=CONTROL_KEYBOARD)
+    await update.effective_message.reply_text(text, reply_markup=owner_keyboard(update.effective_chat.id, CONTROL_KEYBOARD))
 
 
 async def stop(update, context):
@@ -87,7 +88,7 @@ async def stop(update, context):
     if not control_limit.allow(update.effective_user.id):
         return
     await update.effective_message.reply_text(
-        'Бот на паузе. Нажми «Старт», чтобы продолжить.', reply_markup=CONTROL_KEYBOARD)
+        'Бот на паузе. Нажми «Старт», чтобы продолжить.', reply_markup=owner_keyboard(update.effective_chat.id, CONTROL_KEYBOARD))
 
 
 async def handle(update, context):
@@ -96,7 +97,7 @@ async def handle(update, context):
     if not user or user.is_bot or not request_limit.allow(user.id):
         return
     if context.user_data.get('paused'):
-        await msg.reply_text('Бот на паузе. Нажми «Старт».', reply_markup=CONTROL_KEYBOARD)
+        await msg.reply_text('Бот на паузе. Нажми «Старт».', reply_markup=owner_keyboard(user.id, CONTROL_KEYBOARD))
         return
     media = msg.video or msg.video_note
     if not media and msg.document and not msg.animation:
@@ -105,7 +106,7 @@ async def handle(update, context):
                 ".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"):
             media = doc
     if not media:
-        await msg.reply_text(HELP, reply_markup=CONTROL_KEYBOARD)
+        await msg.reply_text(HELP, reply_markup=owner_keyboard(user.id, CONTROL_KEYBOARD))
         return
     if (media.file_size or 0) > LIMIT:
         await msg.reply_text("Видео слишком большое. Пришли файл до 20 МБ.")
@@ -164,6 +165,7 @@ if __name__ == "__main__":
     token = token or getpass("Вставь токен от @BotFather и нажми Enter (ввод скрыт): ").strip()
     try:
         app = Application.builder().token(token).build()
+        UserStats("GIFBot").install_ptb(app)
         private = filters.ChatType.PRIVATE
         app.add_handler(CommandHandler("start", start, filters=private))
         app.add_handler(CommandHandler("stop", stop, filters=private))
